@@ -1,0 +1,35 @@
+# Chart of accounts. "seller:*" is a family: one account per seller and currency.
+accounts:
+  "psp:clearing":    { type: asset, allow_negative: true }   # money at the card acquirer
+  "cash:settlement": { type: asset, allow_negative: true }   # money leaving on payout rails
+  "platform:fees":   { type: revenue }
+  "seller:*":        { type: liability }                     # what the platform owes each seller
+
+# Each flow has one side with the total and one side that splits it.
+# Exactly one split line is the remainder, so rounding never creates or loses a cent.
+flows:
+  order:
+    debit: psp:clearing
+    credit:
+      - { account: platform:fees, percent: "10", plus: { USD: "0.30", EUR: "0.25", GBP: "0.20" } }
+      - { account: "seller:{seller}", remainder: true }
+
+  order_escrow:                 # held until the buyer confirms delivery
+    hold: true
+    hold_ttl_hours: 336
+    debit: psp:clearing
+    credit:
+      - { account: platform:fees, percent: "12.5" }
+      - { account: "seller:{seller}", remainder: true }
+
+  cart:                         # one payment, several sellers
+    debit: psp:clearing
+    credit:
+      - { account: platform:fees, percent: "8" }
+      - { account: "seller:{key}", shares: items, remainder: true }
+
+  refund:
+    credit: psp:clearing
+    debit:
+      - { account: platform:fees, percent: "10" }
+      - { account: "seller:{seller}", remainder: true }
